@@ -68,14 +68,18 @@ public class TestAuthenticatorBaseJaspic extends TomcatBaseTest {
      */
     @Test
     public void testValidateRequestAuthException() throws Exception {
-        registerDefaultProvider(TesterServerAuthModuleException.class);
-
         Tomcat tomcat = getTomcatInstance();
         Context ctx = tomcat.addContext("", null);
         Tomcat.addServlet(ctx, "servlet", new TesterServlet());
         ctx.addServletMappingDecoded("/", "servlet");
 
         tomcat.start();
+
+        // This version's AuthConfigFactoryImpl only matches exact
+        // layer/appContext registrations
+        registerProvider(TesterServerAuthModuleException.class,
+                ctx.getServletContext().getVirtualServerName() + " " +
+                ctx.getServletContext().getContextPath());
 
         ByteChunk bc = new ByteChunk();
         int rc = getUrl("http://localhost:" + getPort() + "/", bc, null);
@@ -85,11 +89,12 @@ public class TestAuthenticatorBaseJaspic extends TomcatBaseTest {
     }
 
 
-    private void registerDefaultProvider(Class<? extends ServerAuthModule> moduleClass) {
+    private void registerProvider(Class<? extends ServerAuthModule> moduleClass, String appContext) {
         Map<String,String> properties = new HashMap<>();
         properties.put(MODULE_KEY, moduleClass.getName());
         SimpleAuthConfigProvider provider = new SimpleAuthConfigProvider(properties, null);
-        registrationID = AuthConfigFactory.getFactory().registerConfigProvider(provider, null, null, "Test");
+        registrationID = AuthConfigFactory.getFactory().registerConfigProvider(
+                provider, "HttpServlet", appContext, "Test");
     }
 
 
